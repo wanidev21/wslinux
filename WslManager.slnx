@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WslManager.App/WslManager.App.csproj" />
+    <Project Path="src/WslManager.Core/WslManager.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WslManager.Core.Tests/WslManager.Core.Tests.csproj" />
+  </Folder>
+</Solution>

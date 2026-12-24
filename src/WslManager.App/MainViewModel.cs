@@ -9,6 +9,9 @@ namespace WslManager.App;
 public sealed class DistroItemViewModel(Distro model, MainViewModel parent) : INotifyPropertyChanged
 {
     private readonly MainViewModel _parent = parent;
+    private DistroNetwork? _network;
+    private bool _networkChecked;
+    private int _networkRequest;
 
     public Distro Model { get; } = model;
 
@@ -23,7 +26,36 @@ public sealed class DistroItemViewModel(Distro model, MainViewModel parent) : IN
     public bool CanOperate => !_parent.IsBusy;
     public bool CanTerminate => Model.IsRunning && !_parent.IsBusy;
 
+    public bool ShowNetwork => Model.IsRunning && _networkChecked;
+    public bool HasIp => _network is not null;
+    public string? Ip => _network?.Ip;
+    public string NetworkText => _network is null ? "IP 확인 불가" : $"IP {_network.Ip}";
+    public string ReachText => _network?.Reach switch
+    {
+        NetworkReach.ThisPcOnly => "· 이 PC에서만 접속 가능",
+        NetworkReach.SameNetwork => "· 같은 네트워크에서 접속 가능 (방화벽 허용 필요)",
+        _ => string.Empty,
+    };
+
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>새 결과가 올 때까지 이전 값을 유지한다. 조회가 겹치면 마지막에 시작한 결과만 쓴다.</summary>
+    internal async Task LoadNetworkAsync()
+    {
+        int request = ++_networkRequest;
+        DistroNetwork? network = await _parent.WslService.GetNetworkAsync(Model);
+        if (request != _networkRequest)
+        {
+            return;
+        }
+
+        _network = network;
+        _networkChecked = true;
+        foreach (string name in new[] { nameof(ShowNetwork), nameof(HasIp), nameof(Ip), nameof(NetworkText), nameof(ReachText) })
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
+    }
 
     internal void NotifyBusyChanged()
     {
@@ -45,6 +77,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly SemaphoreSlim _loadLock = new(1, 1);
     private readonly Queue<string> _logLines = new(MaxLogLines);
 
+    private Task _networkLookups = Task.CompletedTask;
     private bool _isBusy;
     private bool _isRefreshing;
     private bool _hasLoaded;
@@ -301,6 +334,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             progress => WslService.DeleteAsync(distro, backupFolder, progress));
     }
 
+    public void NotifyIpCopied(string ip) => StatusText = $"IP를 복사했습니다: {ip}";
+
     public void AppendLog(string? text)
     {
         if (string.IsNullOrEmpty(text))
@@ -384,6 +419,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         try
         {
+            await WaitForNetworkLookupsAsync();
             await operation(progress);
             succeeded = true;
         }
@@ -409,6 +445,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
         return succeeded;
     }
 
+    /// <summary>작업이 종료한 배포판을 진행 중이던 IP 조회가 다시 켜지 않게 한다.</summary>
+    private async Task WaitForNetworkLookupsAsync()
+    {
+        // 진행 중인 목록 새로고침이 곧 조회를 시작할 수 있으므로 그것부터 끝낸다.
+        await _loadLock.WaitAsync();
+        _loadLock.Release();
+        await _networkLookups;
+    }
+
     private async Task LoadDistrosCoreAsync()
     {
         await _loadLock.WaitAsync();
@@ -425,6 +470,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
                     Distros.Add(new DistroItemViewModel(distro, this));
                 }
             }
+
+            // 기다리지 않는다. 목록이 IP 조회 때문에 늦어지면 안 된다.
+            _networkLookups = Task.WhenAll(
+                Distros.Where(d => d.IsRunning).Select(d => d.LoadNetworkAsync()).Prepend(_networkLookups).ToList());
 
             _hasLoaded = true;
             OnPropertyChanged(nameof(ShowEmptyState));

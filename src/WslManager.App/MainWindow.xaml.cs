@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using Microsoft.Win32;
 using WslManager.Core;
@@ -181,6 +182,25 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             ShowError("터미널 열기 오류", MainViewModel.FormatExceptionMessage(ex));
+        }
+    }
+
+    private void OnCopyIpClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: DistroItemViewModel { Ip: { } ip } })
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(ip);
+            _viewModel.NotifyIpCopied(ip);
+        }
+        catch (ExternalException ex)
+        {
+            // 다른 프로그램이 클립보드를 잡고 있으면 실패한다.
+            ShowError("복사 오류", $"IP를 복사하지 못했습니다.\n{ex.Message}");
         }
     }
 

@@ -2,8 +2,10 @@ using System.ComponentModel;
 
 namespace WslManager.Core;
 
-public sealed class WslService(IProcessRunner runner, IDistroRegistry registry, Func<string, long> freeBytes, string installRoot) : IWslService
+public sealed class WslService(IProcessRunner runner, IDistroRegistry registry, Func<string, long> freeBytes, string installRoot, TimeSpan? networkTimeout = null) : IWslService
 {
+    private readonly TimeSpan _networkTimeout = networkTimeout ?? TimeSpan.FromSeconds(5);
+
     private async Task<ProcessResult> Run(string message, IProgress<string>? output, params string[] args)
     {
         var result = await runner.RunAsync("wsl.exe", args, output).ConfigureAwait(false);
@@ -23,9 +25,33 @@ public sealed class WslService(IProcessRunner runner, IDistroRegistry registry, 
     public async Task<IReadOnlyList<Distro>> ListAsync()
     {
         var distros = registry.Read();
-        var result = await runner.RunAsync("wsl.exe", ["--list", "--running", "--quiet"]).ConfigureAwait(false);
-        var running = result.ExitCode == 0 ? result.StdOut.Split('\n').Select(x => x.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var running = await RunningNamesAsync().ConfigureAwait(false);
         return distros.Select(d => d with { IsRunning = running.Contains(d.Name) }).ToArray();
+    }
+    private async Task<HashSet<string>> RunningNamesAsync(CancellationToken ct = default)
+    {
+        var result = await runner.RunAsync("wsl.exe", ["--list", "--running", "--quiet"], null, ct).ConfigureAwait(false);
+        return result.ExitCode == 0 ? result.StdOut.Split('\n').Select(x => x.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    }
+    public async Task<DistroNetwork?> GetNetworkAsync(Distro distro)
+    {
+        using var timeout = new CancellationTokenSource(_networkTimeout);
+        try
+        {
+            // 목록을 읽은 뒤 종료됐을 수 있다. 정지된 배포판에 명령을 보내면 다시 켜진다.
+            if (!(await RunningNamesAsync(timeout.Token).ConfigureAwait(false)).Contains(distro.Name)) return null;
+
+            // 경로표만 조회한다. 1.1.1.1에 패킷을 보내지 않는다.
+            var route = await runner.RunAsync("wsl.exe", ["-d", distro.Name, "--exec", "ip", "-4", "route", "get", "1.1.1.1"], null, timeout.Token).ConfigureAwait(false);
+            if (route.ExitCode != 0 || WslParsers.ParseSourceIp(route.StdOut) is not { } ip) return null;
+
+            var mode = await runner.RunAsync("wsl.exe", ["-d", distro.Name, "--exec", "wslinfo", "--networking-mode"], null, timeout.Token).ConfigureAwait(false);
+            return new DistroNetwork(ip, mode.ExitCode == 0 ? WslParsers.ParseReach(mode.StdOut) : NetworkReach.Unknown);
+        }
+        catch (Exception)
+        {
+            return null; // 참고용 정보라 어떤 실패도 "확인 불가"로 충분하다.
+        }
     }
     public async Task<IReadOnlyList<OnlineDistro>> ListOnlineAsync() => WslParsers.ParseOnline((await Run("온라인 배포판 목록을 가져오지 못했습니다.", null, "--list", "--online").ConfigureAwait(false)).StdOut);
     public void OpenTerminal(Distro distro)

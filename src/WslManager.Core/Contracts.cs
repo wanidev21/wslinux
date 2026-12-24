@@ -2,6 +2,10 @@ namespace WslManager.Core;
 
 public sealed record Distro(Guid Id, string Name, int Version, bool IsDefault, bool IsRunning, string BasePath, long DiskBytes);
 public sealed record OnlineDistro(string Name, string FriendlyName);
+
+/// <summary>배포판의 IP로 어디서 접속할 수 있는지.</summary>
+public enum NetworkReach { Unknown, ThisPcOnly, SameNetwork }
+public sealed record DistroNetwork(string Ip, NetworkReach Reach);
 public sealed record ProcessResult(int ExitCode, string StdOut, string StdErr);
 
 /// <summary>.wslconfig의 [wsl2] 값. null은 파일에 없음(WSL 기본값 사용)을 뜻한다.</summary>
@@ -35,6 +39,9 @@ public interface IWslService
 {
     Task<IReadOnlyList<Distro>> ListAsync();
     Task<IReadOnlyList<OnlineDistro>> ListOnlineAsync();
+
+    /// <summary>정지 상태이거나 조회에 실패하면 null. 예외를 던지지 않고, 정지된 배포판을 켜지 않는다.</summary>
+    Task<DistroNetwork?> GetNetworkAsync(Distro distro);
     void OpenTerminal(Distro distro);
     Task TerminateAsync(Distro distro);
     Task InstallAsync(string onlineName, string newName, IProgress<string>? output = null);

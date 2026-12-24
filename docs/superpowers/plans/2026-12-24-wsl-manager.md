@@ -50,6 +50,7 @@ public interface IDistroRegistry { IReadOnlyList<Distro> Read(); } // IsRunningì
 public interface IWslService {
     Task<IReadOnlyList<Distro>> ListAsync();
     Task<IReadOnlyList<OnlineDistro>> ListOnlineAsync();
+    Task<DistroNetwork?> GetNetworkAsync(Distro distro); // 2026-12-24-distro-ip.md
     void OpenTerminal(Distro distro);
     Task TerminateAsync(Distro distro);
     Task InstallAsync(string onlineName, string newName, IProgress<string>? output = null);

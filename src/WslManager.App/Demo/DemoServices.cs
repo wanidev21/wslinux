@@ -61,6 +61,27 @@ public sealed class DemoWslService : IWslService
         return _onlineDistros;
     }
 
+    public async Task<DistroNetwork?> GetNetworkAsync(Distro distro)
+    {
+        await Task.Delay(800);
+
+        lock (_gate)
+        {
+            if (!_distros.Any(d => d.Id == distro.Id && d.IsRunning))
+            {
+                return null;
+            }
+        }
+
+        return distro.Name switch
+        {
+            "Ubuntu-24.04" => new DistroNetwork("172.20.0.2", NetworkReach.ThisPcOnly),
+            "Debian" => new DistroNetwork("192.168.0.10", NetworkReach.SameNetwork),
+            "Ubuntu-22.04" => null,
+            _ => new DistroNetwork("172.20.0.2", NetworkReach.Unknown),
+        };
+    }
+
     public void OpenTerminal(Distro distro)
     {
         ThrowIfSimulatedFailure(distro.Name, "터미널을 열 수 없습니다.");

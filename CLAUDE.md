@@ -32,7 +32,7 @@ dotnet run --project src/WslManager.App             # 실제 WSL에 연결됨
 src/WslManager.Core/        wsl.exe, 레지스트리, .wslconfig 처리. 화면을 모른다
   Contracts.cs              모든 공개 타입과 인터페이스. 변경은 Claude만 한다
   ProcessRunner.cs          외부 프로세스가 나가는 유일한 통로 (IProcessRunner)
-  WslService.cs             IWslService: 목록, 실행, 추가, 복제, 백업, 삭제
+  WslService.cs             IWslService: 목록, IP 조회, 실행, 추가, 복제, 백업, 삭제
   WslConfigFile.cs          .wslconfig 파싱과 보존 편집 (순수 함수)
   ResourceService.cs        IResourceService: 추천, 검증, 저장, 실제 값 측정
 src/WslManager.App/         WPF. App.xaml.cs에서 실제 서비스와 --demo 서비스를 고른다

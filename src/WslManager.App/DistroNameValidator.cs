@@ -1,45 +1,14 @@
 using System.Text;
-using System.Text.RegularExpressions;
+using WslManager.Core;
 
 namespace WslManager.App;
 
-internal static partial class DistroNameValidator
+internal static class DistroNameValidator
 {
     private const int MaxLength = 64;
 
-    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
-    private static partial Regex ValidNameRegex();
-
-    public static string? Validate(string? name, IEnumerable<string> existingNames)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return "배포판 이름을 입력하세요.";
-        }
-
-        if (name.Length > MaxLength)
-        {
-            return $"이름은 {MaxLength}자 이하로 입력하세요.";
-        }
-
-        char first = name[0];
-        if (!char.IsAsciiLetterOrDigit(first))
-        {
-            return "이름은 영문자 또는 숫자로 시작해야 합니다.";
-        }
-
-        if (!ValidNameRegex().IsMatch(name))
-        {
-            return "이름에는 영문자, 숫자, '.', '_', '-'만 사용할 수 있습니다.";
-        }
-
-        if (existingNames.Any(existing => string.Equals(existing, name, StringComparison.OrdinalIgnoreCase)))
-        {
-            return "이미 같은 이름의 배포판이 있습니다.";
-        }
-
-        return null;
-    }
+    public static string? Validate(string? name, IEnumerable<string> existingNames) =>
+        string.IsNullOrWhiteSpace(name) ? "배포판 이름을 입력하세요." : DistroName.Validate(name, existingNames);
 
     public static string SuggestUniqueName(string? seed, IEnumerable<string> existingNames)
     {

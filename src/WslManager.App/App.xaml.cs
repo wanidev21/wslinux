@@ -1,6 +1,7 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Threading;
 using WslManager.App.Demo;
+using WslManager.Core;
 
 namespace WslManager.App;
 
@@ -13,22 +14,22 @@ public partial class App : Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
 
         bool isDemo = e.Args.Any(arg => string.Equals(arg, "--demo", StringComparison.OrdinalIgnoreCase));
-        if (!isDemo)
+        IWslService wslService;
+        IResourceService resourceService;
+        if (isDemo)
         {
-            MessageBox.Show(
-                "실제 서비스는 Task 6에서 연결됩니다.",
-                "WSL Manager",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-            Shutdown();
-            return;
+            var demo = new DemoWslService();
+            wslService = demo;
+            resourceService = new DemoResourceService(demo);
+        }
+        else
+        {
+            var runner = new ProcessRunner();
+            wslService = new WslService(runner, new DistroRegistry(), HostEnvironment.FreeBytes, HostEnvironment.InstallRoot);
+            resourceService = new ResourceService(runner, HostEnvironment.ReadHost, HostEnvironment.WslConfigPath);
         }
 
-        var wslService = new DemoWslService();
-        var resourceService = new DemoResourceService(wslService);
-        var viewModel = new MainViewModel(wslService, resourceService);
-
-        var mainWindow = new MainWindow(viewModel, isDemo: true);
+        var mainWindow = new MainWindow(new MainViewModel(wslService, resourceService), isDemo);
         MainWindow = mainWindow;
         mainWindow.Show();
     }

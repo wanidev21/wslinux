@@ -33,3 +33,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```powershell
 dotnet test WslManager.slnx
 ```
+
+## 라이선스
+
+[MIT](LICENSE)

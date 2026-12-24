@@ -12,9 +12,9 @@ public class WslServiceNetworkTests
     private sealed class Registry : IDistroRegistry { public IReadOnlyList<Distro> Read() => [D]; }
 
     /// <summary>모든 호출을 같은 방식으로 처리하는 IProcessRunner.</summary>
-    private sealed class StubRunner(Func<CancellationToken, Task<ProcessResult>> run) : IProcessRunner
+    private sealed class StubRunner(Func<IReadOnlyList<string>, CancellationToken, Task<ProcessResult>> run) : IProcessRunner
     {
-        public Task<ProcessResult> RunAsync(string file, IReadOnlyList<string> args, IProgress<string>? output = null, CancellationToken ct = default) => run(ct);
+        public Task<ProcessResult> RunAsync(string file, IReadOnlyList<string> args, IProgress<string>? output = null, CancellationToken ct = default) => run(args, ct);
         public void Start(string file, IReadOnlyList<string> args) => throw new NotSupportedException();
     }
 
@@ -58,15 +58,27 @@ public class WslServiceNetworkTests
     [Fact]
     public async Task TimeoutReturnsNull()
     {
-        var r = new StubRunner(async ct => { await Task.Delay(Timeout.Infinite, ct); throw new InvalidOperationException(); });
+        var r = new StubRunner(async (_, ct) => { await Task.Delay(Timeout.Infinite, ct); throw new InvalidOperationException(); });
 
         Assert.Null(await Service(r, TimeSpan.FromMilliseconds(50)).GetNetworkAsync(D).WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
     [Fact]
+    public async Task HangingModeKeepsIp()
+    {
+        var r = new StubRunner(async (args, ct) =>
+        {
+            if (args.Contains("--networking-mode")) await Task.Delay(Timeout.Infinite, ct);
+            return new ProcessResult(0, args.Contains("route") ? Route : "Ubuntu-24.04\n", "");
+        });
+
+        Assert.Equal(new DistroNetwork("192.168.200.15", NetworkReach.Unknown), await Service(r, TimeSpan.FromMilliseconds(200)).GetNetworkAsync(D).WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
     public async Task MissingWslReturnsNull()
     {
-        var r = new StubRunner(_ => throw new Win32Exception(2));
+        var r = new StubRunner((_, _) => throw new Win32Exception(2));
 
         Assert.Null(await Service(r).GetNetworkAsync(D));
     }

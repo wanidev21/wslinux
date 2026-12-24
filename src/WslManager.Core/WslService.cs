@@ -33,6 +33,19 @@ public sealed class WslService(IProcessRunner runner, IDistroRegistry registry, 
         var result = await runner.RunAsync("wsl.exe", ["--list", "--running", "--quiet"], null, ct).ConfigureAwait(false);
         return result.ExitCode == 0 ? result.StdOut.Split('\n').Select(x => x.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     }
+    /// <summary>방식을 알아내지 못해도 이미 찾은 IP는 보여줄 수 있도록 예외 대신 Unknown을 돌려준다.</summary>
+    private async Task<NetworkReach> ReachAsync(Distro distro, CancellationToken ct)
+    {
+        try
+        {
+            var mode = await runner.RunAsync("wsl.exe", ["-d", distro.Name, "--exec", "wslinfo", "--networking-mode"], null, ct).ConfigureAwait(false);
+            return mode.ExitCode == 0 ? WslParsers.ParseReach(mode.StdOut) : NetworkReach.Unknown;
+        }
+        catch (Exception)
+        {
+            return NetworkReach.Unknown;
+        }
+    }
     public async Task<DistroNetwork?> GetNetworkAsync(Distro distro)
     {
         using var timeout = new CancellationTokenSource(_networkTimeout);
@@ -45,8 +58,7 @@ public sealed class WslService(IProcessRunner runner, IDistroRegistry registry, 
             var route = await runner.RunAsync("wsl.exe", ["-d", distro.Name, "--exec", "ip", "-4", "route", "get", "1.1.1.1"], null, timeout.Token).ConfigureAwait(false);
             if (route.ExitCode != 0 || WslParsers.ParseSourceIp(route.StdOut) is not { } ip) return null;
 
-            var mode = await runner.RunAsync("wsl.exe", ["-d", distro.Name, "--exec", "wslinfo", "--networking-mode"], null, timeout.Token).ConfigureAwait(false);
-            return new DistroNetwork(ip, mode.ExitCode == 0 ? WslParsers.ParseReach(mode.StdOut) : NetworkReach.Unknown);
+            return new DistroNetwork(ip, await ReachAsync(distro, timeout.Token).ConfigureAwait(false));
         }
         catch (Exception)
         {

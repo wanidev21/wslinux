@@ -57,6 +57,16 @@ public sealed class DistroItemViewModel(Distro model, MainViewModel parent) : IN
         }
     }
 
+    /// <summary>목록을 다시 만들 때 IP 줄이 잠깐 사라져 버튼이 밀리지 않게 한다.</summary>
+    internal void KeepNetworkFrom(DistroItemViewModel previous)
+    {
+        if (previous.IsRunning && IsRunning)
+        {
+            _network = previous._network;
+            _networkChecked = previous._networkChecked;
+        }
+    }
+
     internal void NotifyBusyChanged()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanOperate)));
@@ -464,10 +474,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
             // 바뀐 것이 없으면 다시 그리지 않는다. 누르고 있던 버튼이 사라져 클릭이 무시되기 때문이다.
             if (!Distros.Select(d => d.Model).SequenceEqual(list))
             {
+                Dictionary<Guid, DistroItemViewModel> previous = Distros.ToDictionary(d => d.Model.Id);
                 Distros.Clear();
                 foreach (Distro distro in list)
                 {
-                    Distros.Add(new DistroItemViewModel(distro, this));
+                    var item = new DistroItemViewModel(distro, this);
+                    if (previous.TryGetValue(distro.Id, out DistroItemViewModel? old))
+                    {
+                        item.KeepNetworkFrom(old);
+                    }
+
+                    Distros.Add(item);
                 }
             }
 

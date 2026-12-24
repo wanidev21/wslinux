@@ -5,21 +5,28 @@ namespace WslManager.Core;
 public static class WslConfigFile
 {
     private static readonly Regex Section = new(@"^\s*\[([^]]+)\]", RegexOptions.Compiled);
-    private static readonly Regex Key = new(@"^\s*(memory|processors|swap)\s*=\s*([^;#]*)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static int? Size(string text)
+    private static readonly Regex Key = new(@"^[ \t]*(memory|processors|swap)[ \t]*=[ \t]*([^;#\r\n]*)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private const double GiB = 1024d * 1024 * 1024;
+
+    private static double? Bytes(string text)
     {
         var m = Regex.Match(text.Trim(), @"^(\d+)\s*(B|KB|MB|GB|TB)?$", RegexOptions.IgnoreCase);
-        if (!m.Success || !decimal.TryParse(m.Groups[1].Value, out var n)) return null;
-        var scale = m.Groups[2].Value.ToUpperInvariant() switch { "" or "B" => 1m, "KB" => 1024m, "MB" => 1024m * 1024, "GB" => 1024m * 1024 * 1024, "TB" => 1024m * 1024 * 1024 * 1024, _ => 1m };
-        var bytes = n * scale;
-        var gb = bytes == 0 ? 0 : Math.Max(1, Math.Round(bytes / (1024m * 1024 * 1024), 0, MidpointRounding.AwayFromZero));
-        return gb > int.MaxValue ? null : (int)gb;
+        if (!m.Success || !double.TryParse(m.Groups[1].Value, out var n)) return null;
+        return n * m.Groups[2].Value.ToUpperInvariant() switch { "KB" => 1024d, "MB" => 1024d * 1024, "GB" => GiB, "TB" => GiB * 1024, _ => 1d };
     }
+
+    /// <summary>화면에 보여줄 GB 값. 0보다 크면 최소 1.</summary>
+    private static int? Size(string text)
+    {
+        if (Bytes(text) is not double bytes || bytes / GiB > int.MaxValue) return null;
+        return bytes == 0 ? 0 : (int)Math.Max(1, Math.Round(bytes / GiB, MidpointRounding.AwayFromZero));
+    }
+
     public static ResourceSettings Read(string text)
     {
         int? memory = null, processors = null, swap = null;
         var active = false;
-        foreach (var line in text.TrimStart('\uFEFF').Split('\n'))
+        foreach (var line in text.TrimStart('\uFEFF').Split('\n', '\r'))
         {
             var section = Section.Match(line);
             if (section.Success) { active = section.Groups[1].Value.Trim().Equals("wsl2", StringComparison.OrdinalIgnoreCase); continue; }
@@ -64,10 +71,11 @@ public static class WslConfigFile
             var desired = name.ToLowerInvariant() switch { "memory" => settings.MemoryGb is int m ? $"{m}GB" : null, "processors" => settings.Processors?.ToString(), _ => settings.SwapGb is int s ? $"{s}GB" : null };
             if (desired is null) { parts.RemoveAt(i--); continue; }
             var current = key.Groups[2].Value.Trim();
-            if (name.Equals("processors", StringComparison.OrdinalIgnoreCase) ? int.TryParse(current, out var p) && p == settings.Processors : Size(current) == (name.Equals("memory", StringComparison.OrdinalIgnoreCase) ? settings.MemoryGb : settings.SwapGb)) continue;
+            if (name.Equals("processors", StringComparison.OrdinalIgnoreCase) ? int.TryParse(current, out var p) && p == settings.Processors : Bytes(current) == (name.Equals("memory", StringComparison.OrdinalIgnoreCase) ? settings.MemoryGb : settings.SwapGb) * GiB) continue;
             var value = key.Groups[2];
             var prefix = line[..value.Index];
             var suffix = line[(value.Index + value.Length)..];
+            if (value.Length == 0 && suffix.StartsWith('#') | suffix.StartsWith(';')) suffix = " " + suffix;
             parts[i] = prefix + desired + value.Value[(value.Value.TrimEnd().Length)..] + suffix;
         }
         if (firstSectionEnd < 0)

@@ -9,9 +9,9 @@ public sealed class ResourceService(IProcessRunner runner, Func<HostInfo> host, 
     public ResourceSettings ReadCurrent() => WslConfigFile.Read(File.Exists(configPath) ? File.ReadAllText(configPath) : "");
     public IReadOnlyList<ResourcePreset> GetPresets(HostInfo info)
     {
-        static int Memory(double total, double ratio) => Math.Max(1, (int)Math.Round(total * ratio, MidpointRounding.AwayFromZero));
+        static int Memory(double total, double ratio) => Math.Clamp((int)Math.Round(total * ratio, MidpointRounding.AwayFromZero), 1, Math.Max(1, (int)Math.Floor(total) - 2));
         static int Core(int total, double ratio) => Math.Max(1, (int)Math.Floor(total * ratio));
-        static ResourceSettings Setting(HostInfo h, double m, double c) { var gb = Memory(h.TotalMemoryGb, m); return new(gb, Core(h.LogicalProcessors, c), (int)Math.Ceiling(gb * .25)); }
+        static ResourceSettings Setting(HostInfo h, double m, double c) { var gb = Memory(h.TotalMemoryGb, m); return new(gb, Core(h.LogicalProcessors, c), Math.Min(64, (int)Math.Ceiling(gb * .25))); }
         return [new("절약", Setting(info, .25, .5), false), new("권장", Setting(info, .4, .75), true), new("성능", Setting(info, .5, 1), false)];
     }
     public IReadOnlyList<string> Validate(ResourceSettings settings, HostInfo info)
@@ -49,7 +49,7 @@ public sealed class ResourceService(IProcessRunner runner, Func<HostInfo> host, 
             }
             else File.Move(temp, configPath);
         }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
+        finally { try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
     }
     public async Task<EffectiveResources> ApplyNowAsync(Distro probe)
     {
@@ -59,6 +59,7 @@ public sealed class ResourceService(IProcessRunner runner, Func<HostInfo> host, 
             if (r.ExitCode != 0) throw new WslException("리소스 적용을 확인하지 못했습니다.", string.IsNullOrWhiteSpace(r.StdErr) ? r.StdOut.Trim() : r.StdErr.Trim());
             return r.StdOut;
         }
+        if (probe.Version != 2) throw new WslException("WSL2 배포판이 있어야 적용된 값을 확인할 수 있습니다.");
         await Run(["--shutdown"]).ConfigureAwait(false);
         var coresText = await Run(["-d", probe.Name, "--exec", "nproc"]).ConfigureAwait(false);
         var memoryText = await Run(["-d", probe.Name, "--exec", "cat", "/proc/meminfo"]).ConfigureAwait(false);

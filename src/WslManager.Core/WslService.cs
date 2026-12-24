@@ -76,7 +76,7 @@ public sealed class WslService(IProcessRunner runner, IDistroRegistry registry, 
             try { await Run("복제된 배포판의 기본 사용자를 복원하지 못했습니다.", output, "--manage", newName, "--set-default-user", user).ConfigureAwait(false); }
             catch (WslException ex) { throw new WslException("복제는 완료됐지만 기본 사용자를 되돌리지 못했습니다.", ex.Detail); }
         }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
+        finally { await TempFile.TryDeleteAsync(temp).ConfigureAwait(false); }
     }
     public async Task<string> BackupAsync(Distro distro, string folder, IProgress<string>? output = null)
     {
@@ -93,7 +93,7 @@ public sealed class WslService(IProcessRunner runner, IDistroRegistry registry, 
             File.Move(partial, final);
             return final;
         }
-        finally { if (File.Exists(partial)) File.Delete(partial); }
+        finally { await TempFile.TryDeleteAsync(partial).ConfigureAwait(false); }
     }
     public async Task DeleteAsync(Distro distro, string? backupFolder, IProgress<string>? output = null)
     {

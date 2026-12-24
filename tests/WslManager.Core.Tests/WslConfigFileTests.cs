@@ -32,4 +32,24 @@ public class WslConfigFileTests
             Assert.Equal(text.Contains(kept), updated.Contains(kept));
         Assert.Equal(new ResourceSettings(null, null, null), WslConfigFile.Read(WslConfigFile.Update(updated, new(null, null, null))));
     }
+
+    [Theory]
+    [InlineData("[wsl2]\r\nmemory=\r\nnetworkingMode=mirrored\r\n", "[wsl2]\r\nmemory=6GB\r\nnetworkingMode=mirrored\r\n")]
+    [InlineData("[wsl2]\nmemory =  # todo\n[experimental]\n", "[wsl2]\nmemory =  6GB # todo\n[experimental]\n")]
+    public void Empty_value_is_filled_on_its_own_line(string text, string expected)
+        => Assert.Equal(expected, WslConfigFile.Update(text, new(6, null, null)));
+
+    [Theory]
+    [InlineData("512MB", 1)]
+    [InlineData("1", 1)]
+    [InlineData("5632MB", 6)]
+    public void Value_that_only_rounds_to_the_target_is_rewritten(string old, int gb)
+        => Assert.Equal($"[wsl2]\nmemory={gb}GB\n", WslConfigFile.Update($"[wsl2]\nmemory={old}\n", new(gb, null, null)));
+
+    [Fact]
+    public void Absurd_size_is_ignored_instead_of_throwing()
+        => Assert.Null(WslConfigFile.Read("[wsl2]\nmemory=99999999999999999999999999TB\n").MemoryGb);
+
+    [Fact]
+    public void Reads_cr_only_files() => Assert.Equal(4, WslConfigFile.Read("[wsl2]\rmemory=4GB\r").MemoryGb);
 }

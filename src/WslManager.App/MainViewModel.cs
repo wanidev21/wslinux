@@ -182,7 +182,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Distros.Where(d => d.IsRunning).Select(d => d.Model).ToList();
 
     public Distro? GetProbeDistro() =>
-        Distros.FirstOrDefault(d => d.IsDefault)?.Model ?? Distros.FirstOrDefault()?.Model;
+        Distros.Where(d => d.Model.Version == 2).OrderByDescending(d => d.IsDefault).FirstOrDefault()?.Model;
 
     /// <summary>종료가 따르는 작업 직전에 쓴다. 화면의 목록은 오래됐을 수 있다.</summary>
     public async Task<Distro> GetLatestAsync(Distro distro) =>

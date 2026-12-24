@@ -191,4 +191,13 @@ public sealed class WslServiceMutationTests : IDisposable
         else await Assert.ThrowsAsync<WslException>(() => clone);
         Assert.Equal(allowed, _runner.Runs.Count > 0);
     }
+
+    [Fact]
+    public async Task Locked_temp_file_does_not_turn_a_finished_clone_into_a_failure()
+    {
+        FileStream? hold = null;
+        _runner.On("id", stdOut: "user\n").On("--export", effect: a => { File.WriteAllText(a[2], "disk"); hold = File.Open(a[2], FileMode.Open, FileAccess.Read, FileShare.Read); });
+        try { await Service().CloneAsync(Source, "new"); }
+        finally { hold?.Dispose(); }
+    }
 }

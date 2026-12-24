@@ -109,4 +109,21 @@ public sealed class ResourceServiceTests : IDisposable
         _runner.On(step, exit, output).On("nproc", stdOut: "6\n").On("/proc/meminfo", stdOut: "MemTotal: 6087000 kB\n");
         await Assert.ThrowsAsync<WslException>(() => Service().ApplyNowAsync(Probe));
     }
+
+    [Theory]
+    [InlineData(3.9, 2)]
+    [InlineData(7.8, 4)]
+    [InlineData(520, 64)]
+    public void Presets_are_always_savable(double memory, int cores)
+    {
+        var host = new HostInfo(memory, cores);
+        Assert.All(Service().GetPresets(host), p => Assert.Empty(Service().Validate(p.Settings, host)));
+    }
+
+    [Fact]
+    public async Task Apply_refuses_a_wsl1_probe_before_shutting_down()
+    {
+        await Assert.ThrowsAsync<WslException>(() => Service().ApplyNowAsync(Probe with { Version = 1 }));
+        Assert.Empty(_runner.Runs);
+    }
 }

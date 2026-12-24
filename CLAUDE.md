@@ -56,6 +56,7 @@ tests/WslManager.Core.Tests/  xUnit + FakeProcessRunner
 - **`--running`은 실행 중인 배포판이 없으면 이름 대신 안내 문구를 낼 수 있다.** 레지스트리의 이름과 일치하는 줄만 인정한다.
 - **`.wslconfig`는 전역 설정이다.** 배포판별 메모리·코어 할당은 없다. 형식이 틀리면 WSL이 오류 없이 무시하므로 `nproc`과 `/proc/meminfo`로 실제 값을 확인한다.
 - **`.wslconfig`에 앱이 모르는 내용이 있을 수 있다.** 주석, 다른 키, 줄바꿈, BOM을 보존한다. `memory=4294967296` 같은 바이트 표기도 유효하다.
+- **레지스트리 `Version`은 WSL 버전이 아니다.** WSL1에서도 2다. `Flags & 0x8`이 있으면 WSL2다.
 - **`--terminate` 후에도 WSL이 디스크 파일을 한동안 잡고 있다.** 25초 뒤에도 `--export --format vhd`가 `ERROR_SHARING_VIOLATION`으로 실패했다. 복제와 백업은 tar를 쓴다.
 - **가져온 배포판은 기본 사용자가 root가 될 수 있다.** 복제 후 `--manage <이름> --set-default-user`로 되돌린다.
 

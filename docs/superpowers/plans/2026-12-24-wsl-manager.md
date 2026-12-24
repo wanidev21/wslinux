@@ -68,7 +68,7 @@ public interface IResourceService {
 }
 ```
 
-- [ ] 프로젝트 3개 생성, `dotnet restore` (이후 Codex는 네트워크 없이 작업)
+- [ ] 프로젝트 3개 생성, `dotnet restore` (이후 Codex는 네트워크 없이 작업). `.gitignore`에 `bin/`, `obj/`, `.task.md` 포함
 - [ ] `ProcessRunnerTests`: `cmd /c exit 3` → `ExitCode == 3`; 공백이 든 인자가 하나로 전달됨; 1MB 출력에서도 멈추지 않음
 - [ ] `ProcessRunner` 구현, `FakeProcessRunner`는 호출 기록과 인자별 응답 지정 지원
 - [ ] `dotnet test` → 전부 PASS, 커밋

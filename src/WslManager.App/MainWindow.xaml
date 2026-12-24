@@ -1,12 +1,250 @@
 ﻿<Window x:Class="WslManager.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:WslManager.App"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
+        Title="WSL Manager"
+        Width="860"
+        Height="600"
+        MinWidth="720"
+        MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI, Malgun Gothic"
+        FontSize="13"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        Background="{StaticResource WindowBackgroundBrush}"
+        UseLayoutRounding="True"
+        Loaded="OnWindowLoaded"
+        Activated="OnWindowActivated"
+        Closing="OnWindowClosing"
+        Closed="OnWindowClosed">
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
+        <!-- Top Header -->
+        <Border Grid.Row="0"
+                Background="{StaticResource CardBackgroundBrush}"
+                BorderBrush="{StaticResource CardBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="20,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock x:Name="HeaderTitleTextBlock"
+                               Text="WSL Manager"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="{Binding SummaryText}"
+                               FontSize="12"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Button Content="+ 추가"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Click="OnAddClick"
+                            Margin="0,0,8,0" />
+                    <Button Content="리소스"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Click="OnResourceClick"
+                            Margin="0,0,8,0" />
+                    <Button Content="새로고침"
+                            Command="{Binding RefreshCommand}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main Distro List -->
+        <Grid Grid.Row="1" Margin="20,16,20,12">
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Distros}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource CardBorderStyle}"
+                                    Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <!-- Row 1: Distro Information -->
+                                    <Grid Grid.Row="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <TextBlock Text="★"
+                                                       FontSize="15"
+                                                       Foreground="{StaticResource AccentBrush}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,6,0"
+                                                       ToolTip="기본 배포판"
+                                                       Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}" />
+
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="15"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,12,0" />
+
+                                            <TextBlock Text="{Binding StatusText}"
+                                                       FontSize="13"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,10,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource StoppedBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource RunningBrush}" />
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+
+                                            <Border Background="{StaticResource WindowBackgroundBrush}"
+                                                    BorderBrush="{StaticResource CardBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="4"
+                                                    Padding="6,2"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding VersionText}"
+                                                           FontSize="11"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </Border>
+                                        </WrapPanel>
+
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding DiskSizeText}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="12,0,0,0" />
+                                    </Grid>
+
+                                    <!-- Row 2: Actions -->
+                                    <WrapPanel Grid.Row="1" Margin="0,12,0,0">
+                                        <Button Content="터미널 열기"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                IsEnabled="{Binding CanOperate}"
+                                                Click="OnOpenTerminalClick"
+                                                Margin="0,0,8,0" />
+                                        <Button Content="종료"
+                                                IsEnabled="{Binding CanTerminate}"
+                                                Click="OnTerminateClick"
+                                                Margin="0,0,8,0" />
+                                        <Button Content="복제"
+                                                IsEnabled="{Binding CanOperate}"
+                                                Click="OnCloneClick"
+                                                Margin="0,0,8,0" />
+                                        <Button Content="백업"
+                                                IsEnabled="{Binding CanOperate}"
+                                                Click="OnBackupClick"
+                                                Margin="0,0,8,0" />
+                                        <Button Content="삭제"
+                                                Style="{StaticResource DangerOutlineButtonStyle}"
+                                                IsEnabled="{Binding CanOperate}"
+                                                Click="OnDeleteClick" />
+                                    </WrapPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Empty State -->
+            <Border Style="{StaticResource CardBorderStyle}"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Padding="32,24"
+                    Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVis}}">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="배포판이 없습니다. [+ 추가]로 설치하세요."
+                               FontSize="14"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Bottom Progress & Log Panel -->
+        <Border Grid.Row="2"
+                Background="{StaticResource CardBackgroundBrush}"
+                BorderBrush="{StaticResource CardBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="20,10,20,14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ProgressBar Grid.Row="0"
+                             Height="3"
+                             IsIndeterminate="True"
+                             Foreground="{StaticResource AccentBrush}"
+                             Background="#E8EEF5"
+                             BorderThickness="0"
+                             Margin="0,0,0,8"
+                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding StatusText}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               VerticalAlignment="Center" />
+
+                    <Button Grid.Column="1"
+                            Content="로그 지우기"
+                            Command="{Binding ClearLogCommand}"
+                            FontSize="11"
+                            Padding="8,3"
+                            MinHeight="24" />
+                </Grid>
+
+                <TextBox x:Name="LogTextBox"
+                         Grid.Row="2"
+                         Text="{Binding LogText, Mode=OneWay}"
+                         IsReadOnly="True"
+                         Height="120"
+                         Margin="0,8,0,0"
+                         FontFamily="Consolas, Malgun Gothic"
+                         FontSize="12"
+                         Background="{StaticResource SubtleSurfaceBrush}"
+                         VerticalContentAlignment="Top"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto"
+                         TextWrapping="NoWrap" />
+            </Grid>
+        </Border>
     </Grid>
 </Window>

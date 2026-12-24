@@ -115,8 +115,6 @@ C#과 WPF(.NET 10)로 만들었습니다. 코드 구조와 규칙은 [CLAUDE.md]
 dotnet test WslManager.slnx
 ```
 
-이 앱은 Claude Code, Codex, Antigravity(agy)가 역할을 나눠 함께 만들고 서로의 코드를 검토했습니다.
-
 불편한 점이나 좋은 아이디어가 있다면 [Issues](https://github.com/wanidev21/wslinux/issues)에 편하게 남겨 주세요. 고맙습니다! 😊
 
 ## 라이선스

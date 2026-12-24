@@ -58,6 +58,12 @@
                              BorderThickness="1"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              SelectionChanged="OnOnlineSelectionChanged">
+                        <ListBox.ItemContainerStyle>
+                            <!-- 화면 읽기 프로그램이 형식 이름 대신 배포판 이름을 읽게 한다 -->
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding FriendlyName}" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="4,4">

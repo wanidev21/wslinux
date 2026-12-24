@@ -146,11 +146,11 @@ public sealed class WslServiceMutationTests : IDisposable
         var temp = _runner.Runs[2].Args[2];
         Assert.Equal(["-d", "src", "--exec", "id", "-un"], _runner.Runs[0].Args);
         Assert.Equal(["--terminate", "src"], _runner.Runs[1].Args);
-        Assert.Equal(["--export", "src", temp, "--format", "vhd"], _runner.Runs[2].Args);
-        Assert.Equal(["--import", "new", Path.Combine(_root, "new"), temp, "--vhd"], _runner.Runs[3].Args);
+        Assert.Equal(["--export", "src", temp, "--format", "tar"], _runner.Runs[2].Args);
+        Assert.Equal(["--import", "new", Path.Combine(_root, "new"), temp], _runner.Runs[3].Args);
         Assert.Equal(["--manage", "new", "--set-default-user", "user"], _runner.Runs[4].Args);
         Assert.Equal(5, _runner.Runs.Count);
-        Assert.EndsWith(".vhdx", temp);
+        Assert.EndsWith(".tar", temp);
         Assert.False(File.Exists(temp));
     }
 

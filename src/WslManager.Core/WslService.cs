@@ -66,11 +66,12 @@ public sealed class WslService(IProcessRunner runner, IDistroRegistry registry, 
         var user = (await Run("원본 기본 사용자를 확인하지 못했습니다.", output, "-d", source.Name, "--exec", "id", "-un").ConfigureAwait(false)).StdOut.Trim();
         if (string.IsNullOrWhiteSpace(user)) throw new WslException("원본 기본 사용자를 확인하지 못했습니다.");
         Directory.CreateDirectory(Path.Combine(installRoot, ".tmp"));
-        var temp = Path.Combine(installRoot, ".tmp", $"{Guid.NewGuid():N}.vhdx");
+        var temp = Path.Combine(installRoot, ".tmp", $"{Guid.NewGuid():N}.tar");
         try
         {
             await TerminateAsync(source).ConfigureAwait(false);
-            await Run("복제용 디스크를 내보내지 못했습니다.", output, "--export", source.Name, temp, "--format", "vhd").ConfigureAwait(false);
+            // vhd 형식은 쓰지 않는다. WSL은 종료한 배포판의 디스크 파일도 한동안 잡고 있어 공유 위반이 난다.
+            await Run("복제할 내용을 내보내지 못했습니다.", output, "--export", source.Name, temp, "--format", "tar").ConfigureAwait(false);
             await ImportAsync(newName, temp, output).ConfigureAwait(false);
             try { await Run("복제된 배포판의 기본 사용자를 복원하지 못했습니다.", output, "--manage", newName, "--set-default-user", user).ConfigureAwait(false); }
             catch (WslException ex) { throw new WslException("복제는 완료됐지만 기본 사용자를 되돌리지 못했습니다.", ex.Detail); }

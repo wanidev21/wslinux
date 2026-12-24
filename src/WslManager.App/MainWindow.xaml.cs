@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows;
 using Microsoft.Win32;
 using WslManager.Core;
@@ -116,7 +116,7 @@ public partial class MainWindow : Window
                 bool imported = await _viewModel.ImportAsync(dialog.DistroName, dialog.SelectedSourceFile);
                 if (imported)
                 {
-                    ShowInfo("가져오기 완료", $"'{dialog.DistroName}' 배포판을 가져왔습니다.");
+                    ShowInfo("가져오기 완료", $"'{dialog.DistroName}' 배포판을 가져왔습니다.\n기본 사용자가 root일 수 있습니다. 바꾸려면 PowerShell에서 실행하세요:\nwsl --manage {dialog.DistroName} --set-default-user <사용자>");
                 }
             }
         }

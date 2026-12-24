@@ -22,7 +22,7 @@
 1. 백업이 종료 코드 0인데 파일이 없거나 0바이트 → 삭제하지 않는다. (Task 3)
 2. `.wslconfig`에 주석, 다른 섹션, 대문자 키, BOM이 있음 → 모두 보존한다. (Task 4)
 3. 실행 중인 배포판이 없을 때 `--running`이 안내 문구나 0이 아닌 코드를 냄 → 전부 정지로 표시한다. (Task 2)
-4. 복제의 가져오기 실패 → 임시 VHD를 지우고 원본은 그대로 둔다. (Task 3)
+4. 복제의 가져오기 실패 → 임시 파일을 지우고 원본은 그대로 둔다. (Task 3)
 5. 작업 중 창 닫기나 중복 클릭 → 닫기를 막고 버튼을 끈다. (Task 5)
 
 ---
@@ -102,8 +102,8 @@ public interface IResourceService {
   - `BackupAsync`: terminate → `--export name <path>.partial --format tar` → `{name}-{yyyyMMdd-HHmmss}.tar`로 변경
   - `BackupAsync`: 종료 코드 0이고 파일이 없거나 0바이트면 예외, `.partial` 제거
   - `DeleteAsync`: 백업 실패 시 `--unregister` 호출 0회; 성공 시 백업 다음에 정확히 1회; `backupFolder == null`이면 바로 1회
-  - `CloneAsync` 순서: `-d src --exec id -un` → terminate → `--export … --format vhd` → `--import … --vhd` → `--manage new --set-default-user <user>`
-  - `CloneAsync`: 가져오기 실패 시 임시 VHD 삭제, `--unregister` 호출 0회
+  - `CloneAsync` 순서: `-d src --exec id -un` → terminate → `--export … --format tar` → `--import …` → `--manage new --set-default-user <user>`
+  - `CloneAsync`: 가져오기 실패 시 임시 파일 삭제, `--unregister` 호출 0회
   - 여유 공간이 백업 1배, 복제 2배보다 작으면 `wsl` 호출 없이 예외
 - [ ] 실패 확인 → 구현 → `dotnet test` PASS → Claude 재실행 후 커밋
 
